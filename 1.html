@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>NeuroNet OrgLens - Organization Network Analysis</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.26.0/cytoscape.min.js"></script>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: linear-gradient(135deg, #0a0e17 0%, #1a1f35 100%);
+  color: #fff;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  overflow: hidden;
+}
+
+#header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(10px);
+  padding: 20px 30px;
+  border-bottom: 2px solid #334155;
+  z-index: 100;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+#header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+#header p {
+  margin: 5px 0 0 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+#mainGraph, #memberGraph {
+  width: 100vw;
+  height: 100vh;
+  padding-top: 90px;
+}
+
+#backBtn {
+  position: absolute;
+  top: 110px;
+  left: 30px;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  padding: 12px 24px;
+  border-radius: 10px;
+  border: none;
+  color: white;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  display: none;
+  box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+  transition: all 0.3s ease;
+  z-index: 50;
+}
+
+#backBtn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
+}
+
+#backBtn:active {
+  transform: translateY(0);
+}
+
+#legend {
+  position: absolute;
+  bottom: 30px;
+  right: 30px;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(10px);
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid #334155;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  z-index: 50;
+}
+
+#legend h3 {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  margin: 8px 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.legend-color {
+  width: 30px;
+  height: 4px;
+  border-radius: 2px;
+  margin-right: 10px;
+}
+
+.legend-color.high { background: #ef4444; }
+.legend-color.medium { background: #f97316; }
+.legend-color.low { background: #eab308; }
+
+#stats {
+  position: absolute;
+  top: 110px;
+  right: 30px;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(10px);
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid #334155;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  min-width: 200px;
+  z-index: 50;
+}
+
+#stats h3 {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.stat-value {
+  font-weight: 600;
+  color: #3b82f6;
+}
+
+#teamInfo {
+  position: absolute;
+  top: 110px;
+  left: 30px;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(10px);
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid #334155;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  min-width: 250px;
+  display: none;
+  z-index: 50;
+}
+
+#messageModal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+#messageBox {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border-radius: 16px;
+  border: 1px solid #334155;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  width: 90%;
+  max-width: 500px;
+  overflow: hidden;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(50px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+#messageHeader {
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  padding: 20px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#messageHeader h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: white;
+}
+
+#closeModal {
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+#closeModal:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: rotate(90deg);
+}
+
+#messageContent {
+  padding: 24px;
+}
+
+.member-profile {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 16px;
+  background: rgba(59, 130, 246, 0.1);
+  border-radius: 12px;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.member-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: bold;
+  color: white;
+  margin-right: 16px;
+}
+
+.member-details h3 {
+  margin: 0 0 4px 0;
+  font-size: 18px;
+  color: #e2e8f0;
+}
+
+.member-details p {
+  margin: 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.message-form {
+  margin-top: 20px;
+}
+
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+
+.message-input {
+  width: 100%;
+  padding: 12px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid #334155;
+  border-radius: 8px;
+  color: white;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 120px;
+  transition: all 0.2s ease;
+}
+
+.message-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.button-group {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.btn {
+  flex: 1;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: white;
+  box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
+}
+
+.btn-secondary {
+  background: rgba(100, 116, 139, 0.2);
+  color: #cbd5e1;
+  border: 1px solid #334155;
+}
+
+.btn-secondary:hover {
+  background: rgba(100, 116, 139, 0.3);
+}
+
+#messageStatus {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: center;
+  display: none;
+}
+
+.status-success {
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #4ade80;
+}
+
+#edgeTooltip {
+  position: absolute;
+  background: rgba(15, 23, 42, 0.98);
+  backdrop-filter: blur(10px);
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  display: none;
+  z-index: 10000;
+  font-size: 12px;
+  color: #e2e8f0;
+  min-width: 200px;
+}
+
+.tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0;
+  padding: 4px 0;
+}
+
+.tooltip-row:not(:last-child) {
+  border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+}
+
+.tooltip-label {
+  font-weight: 600;
+  color: #94a3b8;
+  margin-right: 16px;
+}
+
+.tooltip-value {
+  font-weight: 700;
+  color: #3b82f6;
+}
+
+.tooltip-strength {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 8px;
+}
+
+.strength-high {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.strength-medium {
+  background: rgba(249, 115, 22, 0.2);
+  color: #f97316;
+  border: 1px solid rgba(249, 115, 22, 0.3);
+}
+
+.strength-low {
+  background: rgba(234, 179, 8, 0.2);
+  color: #eab308;
+  border: 1px solid rgba(234, 179, 8, 0.3);
+}
+
+#teamInfo h3 {
+  margin: 0 0 12px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.info-item {
+  margin: 8px 0;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.info-label {
+  font-weight: 600;
+  color: #94a3b8;
+  display: inline-block;
+  width: 100px;
+}
+
+.stress-indicator {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 8px;
+}
+
+.stress-high { background: #dc2626; color: white; }
+.stress-medium { background: #f97316; color: white; }
+.stress-low { background: #22c55e; color: white; }
+
+.instruction {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0.6;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.instruction-icon {
+  font-size: 48px;
+  margin-bottom: 10px;
+}
+
+.instruction-text {
+  font-size: 16px;
+  color: #94a3b8;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.8; }
+}
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>🧠 NeuroNet OrgLens</h1>
+  <p>Interactive Organization Network Analysis & Team Stress Monitoring</p>
+</div>
+
+<div id="backBtn">← Back to Overview</div>
+
+<div id="mainGraph">
+  <div class="instruction">
+    <div class="instruction-icon">👆</div>
+    <div class="instruction-text">Click on any team to explore members</div>
+  </div>
+</div>
+
+<div id="memberGraph" style="display:none"></div>
+
+<div id="legend">
+  <h3>Connection Strength</h3>
+  <div class="legend-item">
+    <div class="legend-color high"></div>
+    <span>High (> 0.66)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color medium"></div>
+    <span>Medium (0.33 - 0.66)</span>
+  </div>
+  <div class="legend-item">
+    <div class="legend-color low"></div>
+    <span>Low (< 0.33)</span>
+  </div>
+</div>
+
+<div id="stats">
+  <h3>Network Statistics</h3>
+  <div class="stat-item">
+    <span>Teams:</span>
+    <span class="stat-value" id="teamCount">-</span>
+  </div>
+  <div class="stat-item">
+    <span>Connections:</span>
+    <span class="stat-value" id="edgeCount">-</span>
+  </div>
+  <div class="stat-item">
+    <span>Avg Stress:</span>
+    <span class="stat-value" id="avgStress">-</span>
+  </div>
+</div>
+
+<div id="teamInfo">
+  <h3 id="teamName">-</h3>
+  <div class="info-item">
+    <span class="info-label">Stress Level:</span>
+    <span id="teamStress">-</span>
+  </div>
+  <div class="info-item">
+    <span class="info-label">Members:</span>
+    <span id="teamMembers">-</span>
+  </div>
+</div>
+
+<div id="messageModal">
+  <div id="messageBox">
+    <div id="messageHeader">
+      <h2>Connect with Team Member</h2>
+      <button id="closeModal">×</button>
+    </div>
+    <div id="messageContent">
+      <div class="member-profile">
+        <div class="member-avatar" id="memberAvatar">-</div>
+        <div class="member-details">
+          <h3 id="memberName">-</h3>
+          <p id="memberTeam">-</p>
+        </div>
+      </div>
+      <div class="message-form">
+        <label class="form-label">Your Message</label>
+        <textarea 
+          class="message-input" 
+          id="messageText" 
+          placeholder="Type your message here..."></textarea>
+        <div class="button-group">
+          <button class="btn btn-secondary" id="cancelBtn">Cancel</button>
+          <button class="btn btn-primary" id="sendBtn">Send Message</button>
+        </div>
+        <div id="messageStatus"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="edgeTooltip"></div>
+
+<script>
+
+let graphData = {
+"nodes":[
+{"id":"Backend","stress":0.37329749103942655,"members":["James","Ethan","Olivia","Sophia"]},
+{"id":"Data","stress":0.3583033573141487,"members":["Isabella","Jack","Henry","Grace"]},
+{"id":"Frontend","stress":0.3171232876712329,"members":["Noah","Ava","Liam","Mia"]},
+{"id":"Infra","stress":0.34762396694214875,"members":["Aria","Nora","Samuel","Benjamin"]},
+{"id":"PM","stress":0.35916030534351145,"members":["Aiden","Victoria","Charlotte","Elijah"]},
+{"id":"Platform","stress":0.31965811965811963,"members":["Emma","Amelia","Lucas","Mason"]},
+{"id":"QA","stress":0.3876126126126126,"members":["Ella","Harper","Leo","Zoe"]},
+{"id":"Security","stress":0.34454545454545454,"members":["Chloe","Lily","Michael","Daniel"]}
+],
+"edges":[
+{"source":"Backend","target":"Data","weight":0.9160209947513122},
+{"source":"Backend","target":"Frontend","weight":0.43514121469632594},
+{"source":"Backend","target":"Infra","weight":0.675581104723819},
+{"source":"Backend","target":"PM","weight":0.6023494126468383},
+{"source":"Backend","target":"Platform","weight":0.4641339665083729},
+{"source":"Backend","target":"QA","weight":0.5228692826793302},
+{"source":"Backend","target":"Security","weight":0.4573856535866033},
+{"source":"Data","target":"Backend","weight":1.0},
+{"source":"Data","target":"Frontend","weight":0.5453636590852287},
+{"source":"Data","target":"Infra","weight":0.6513371657085728},
+{"source":"Data","target":"PM","weight":0.46763309172706824},
+{"source":"Data","target":"Platform","weight":0.588352911772057},
+{"source":"Data","target":"QA","weight":0.2591852036990752},
+{"source":"Data","target":"Security","weight":0.7358160459885029},
+{"source":"Frontend","target":"Backend","weight":0.5096225943514121},
+{"source":"Frontend","target":"Data","weight":0.5226193451637091},
+{"source":"Frontend","target":"Infra","weight":0.6453386653336666},
+{"source":"Frontend","target":"PM","weight":0.2501874531367158},
+{"source":"Frontend","target":"Platform","weight":0.5393651587103224},
+{"source":"Frontend","target":"QA","weight":0.382654336415896},
+{"source":"Frontend","target":"Security","weight":0.5441139715071233},
+{"source":"Infra","target":"Backend","weight":0.6765808547863035},
+{"source":"Infra","target":"Data","weight":0.7350662334416396},
+{"source":"Infra","target":"Frontend","weight":0.4503874031492127},
+{"source":"Infra","target":"PM","weight":0.4561359660084979},
+{"source":"Infra","target":"Platform","weight":0.4413896525868533},
+{"source":"Infra","target":"QA","weight":0.5796050987253186},
+{"source":"Infra","target":"Security","weight":0.5088727818045489},
+{"source":"PM","target":"Backend","weight":0.6820794801299676},
+{"source":"PM","target":"Data","weight":0.540864783804049},
+{"source":"PM","target":"Frontend","weight":0.4506373406648338},
+{"source":"PM","target":"Infra","weight":0.4316420894776306},
+{"source":"PM","target":"Platform","weight":0.6773306673331667},
+{"source":"PM","target":"QA","weight":0.4823794051487128},
+{"source":"PM","target":"Security","weight":0.9187703074231443},
+{"source":"Platform","target":"Backend","weight":0.4843789052736816},
+{"source":"Platform","target":"Data","weight":0.5548612846788303},
+{"source":"Platform","target":"Frontend","weight":0.5891027243189203},
+{"source":"Platform","target":"Infra","weight":0.4358910272431892},
+{"source":"Platform","target":"PM","weight":0.6733316670832292},
+{"source":"Platform","target":"QA","weight":0.41914521369657587},
+{"source":"Platform","target":"Security","weight":0.3564108972756811},
+{"source":"QA","target":"Backend","weight":0.4923769057735566},
+{"source":"QA","target":"Data","weight":0.3346663334166458},
+{"source":"QA","target":"Frontend","weight":0.47963009247688076},
+{"source":"QA","target":"Infra","weight":0.48587853036740813},
+{"source":"QA","target":"PM","weight":0.38315421144713824},
+{"source":"QA","target":"Platform","weight":0.48662834291427143},
+{"source":"QA","target":"Security","weight":0.47963009247688076},
+{"source":"Security","target":"Backend","weight":0.5516120969757561},
+{"source":"Security","target":"Data","weight":0.8140464883779055},
+{"source":"Security","target":"Frontend","weight":0.4691327168207948},
+{"source":"Security","target":"Infra","weight":0.36790802299425146},
+{"source":"Security","target":"PM","weight":0.8370407398150462},
+{"source":"Security","target":"Platform","weight":0.44063984003999},
+{"source":"Security","target":"QA","weight":0.6243439140214946}
+]
+};
+
+// Update stats
+document.getElementById('teamCount').textContent = graphData.nodes.length;
+document.getElementById('edgeCount').textContent = graphData.edges.length;
+let avgStress = graphData.nodes.reduce((sum, n) => sum + n.stress, 0) / graphData.nodes.length;
+document.getElementById('avgStress').textContent = (avgStress * 100).toFixed(1) + '%';
+
+function getStressColor(stress) {
+  if (stress > 0.36) return '#ef4444';
+  if (stress > 0.33) return '#f97316';
+  return '#22c55e';
+}
+
+function getStressLabel(stress) {
+  if (stress > 0.36) return '<span class="stress-indicator stress-high">HIGH</span>';
+  if (stress > 0.33) return '<span class="stress-indicator stress-medium">MEDIUM</span>';
+  return '<span class="stress-indicator stress-low">LOW</span>';
+}
+
+function getStrengthLabel(weight) {
+  if (weight > 0.66) return '<span class="tooltip-strength strength-high">HIGH</span>';
+  if (weight > 0.33) return '<span class="tooltip-strength strength-medium">MEDIUM</span>';
+  return '<span class="tooltip-strength strength-low">LOW</span>';
+}
+
+function showEdgeTooltip(edge, x, y) {
+  let tooltip = document.getElementById('edgeTooltip');
+  let weight = edge.data('weight');
+  let source = edge.data('source');
+  let target = edge.data('target');
+  
+  // Calculate normalized weight (as percentage)
+  let normalized = (weight * 100).toFixed(1);
+  
+  tooltip.innerHTML = `
+    <div class="tooltip-row">
+      <span class="tooltip-label">Connection:</span>
+      <span class="tooltip-value">${source} → ${target}</span>
+    </div>
+    <div class="tooltip-row">
+      <span class="tooltip-label">Weight:</span>
+      <span class="tooltip-value">${weight.toFixed(4)}</span>
+    </div>
+    <div class="tooltip-row">
+      <span class="tooltip-label">Normalized:</span>
+      <span class="tooltip-value">${normalized}%</span>
+    </div>
+    <div class="tooltip-row">
+      <span class="tooltip-label">Strength:</span>
+      <span>${getStrengthLabel(weight)}</span>
+    </div>
+  `;
+  
+  tooltip.style.left = (x + 15) + 'px';
+  tooltip.style.top = (y + 15) + 'px';
+  tooltip.style.display = 'block';
+}
+
+function hideEdgeTooltip() {
+  document.getElementById('edgeTooltip').style.display = 'none';
+}
+
+let cyMain = cytoscape({
+ container: document.getElementById('mainGraph'),
+ style:[
+  {
+    selector:'node',
+    style:{
+      'label':'data(id)',
+      'background-color': n => getStressColor(n.data('stress')),
+      'color':'white',
+      'font-size':'16px',
+      'font-weight': 'bold',
+      'text-outline-width': 2,
+      'text-outline-color': '#0a0e17',
+      'width': n => 60 + (n.data('stress') * 40),
+      'height': n => 60 + (n.data('stress') * 40),
+      'transition-property': 'background-color, width, height',
+      'transition-duration': '0.3s'
+    }
+  },
+  {
+    selector:'node:hover',
+    style:{
+      'width': n => 70 + (n.data('stress') * 40),
+      'height': n => 70 + (n.data('stress') * 40)
+    }
+  },
+  {
+    selector:'edge',
+    style:{
+      'curve-style':'bezier',
+      'line-color':e=> e.data('weight')>0.66?'#ef4444':(e.data('weight')>0.33?'#f97316':'#eab308'),
+      'width': e => 2 + (e.data('weight') * 3),
+      'target-arrow-color': e=> e.data('weight')>0.66?'#ef4444':(e.data('weight')>0.33?'#f97316':'#eab308'),
+      'target-arrow-shape':'triangle',
+      'arrow-scale': 1.5,
+      'opacity': 0.7
+    }
+  }
+ ],
+ elements:[
+  ...graphData.nodes.map(n=>({data:{id:n.id,stress:n.stress}})),
+  ...graphData.edges.map(e=>({data:e}))
+ ],
+ layout:{name:'cose', padding: 50}
+});
+
+cyMain.on('tap','node',function(evt){
+ let t=evt.target.data('id');
+ showMemberGraph(t);
+});
+
+cyMain.on('mouseover', 'node', function(evt) {
+  let node = evt.target;
+  let teamObj = graphData.nodes.find(n => n.id === node.data('id'));
+  
+  document.getElementById('teamName').textContent = teamObj.id;
+  document.getElementById('teamStress').innerHTML = (teamObj.stress * 100).toFixed(1) + '%' + getStressLabel(teamObj.stress);
+  document.getElementById('teamMembers').textContent = teamObj.members.join(', ');
+  document.getElementById('teamInfo').style.display = 'block';
+});
+
+cyMain.on('mouseout', 'node', function(evt) {
+  document.getElementById('teamInfo').style.display = 'none';
+});
+
+// Edge hover handlers for main graph
+cyMain.on('mouseover', 'edge', function(evt) {
+  let edge = evt.target;
+  let renderedPosition = evt.renderedPosition || evt.cyRenderedPosition;
+  showEdgeTooltip(edge, renderedPosition.x, renderedPosition.y);
+});
+
+cyMain.on('mouseout', 'edge', function(evt) {
+  hideEdgeTooltip();
+});
+
+cyMain.on('mousemove', 'edge', function(evt) {
+  let edge = evt.target;
+  let renderedPosition = evt.renderedPosition || evt.cyRenderedPosition;
+  showEdgeTooltip(edge, renderedPosition.x, renderedPosition.y);
+});
+
+function showMemberGraph(team){
+ document.getElementById('mainGraph').style.display='none';
+ document.getElementById('memberGraph').style.display='block';
+ document.getElementById('backBtn').style.display='block';
+ document.getElementById('legend').style.display='none';
+ document.getElementById('stats').style.display='none';
+ document.getElementById('teamInfo').style.display='none';
+
+ let teamObj = graphData.nodes.find(n=>n.id===team);
+ let members = teamObj.members;
+
+ let elements = [{data:{id:team,color:'#60a5fa',isTeam:true}}];
+ members.forEach(m=> elements.push({data:{id:m,team:team,isTeam:false}}));
+ members.forEach(m=> elements.push({data:{source:team,target:m}}));
+
+ let cyMember = cytoscape({
+  container: document.getElementById('memberGraph'),
+  style:[
+   {
+     selector:'node',
+     style:{
+       'label':'data(id)',
+       'background-color': n => n.data('isTeam') ? '#3b82f6' : '#9333ea',
+       'color':'white',
+       'font-size': n => n.data('isTeam') ? '18px' : '14px',
+       'font-weight': 'bold',
+       'text-outline-width': 2,
+       'text-outline-color': '#0a0e17',
+       'width': n => n.data('isTeam') ? 80 : 50,
+       'height': n => n.data('isTeam') ? 80 : 50
+     }
+   },
+   {
+     selector:'node[!isTeam]:hover',
+     style:{
+       'width': 60,
+       'height': 60,
+       'background-color': '#a855f7'
+     }
+   },
+   {
+     selector:'edge',
+     style:{
+       'curve-style':'bezier',
+       'line-color':'#fbbf24',
+       'width': 3,
+       'opacity': 0.8
+     }
+   }
+  ],
+  elements:elements,
+  layout:{name:'cose', padding: 80}
+ });
+
+ // Add click handler for member nodes
+ cyMember.on('tap', 'node', function(evt) {
+   let node = evt.target;
+   let nodeData = node.data();
+   
+   // Only open modal for member nodes, not team node
+   if (!nodeData.isTeam) {
+     openMessageModal(nodeData.id, nodeData.team);
+   }
+ });
+
+ // Edge hover handlers for member graph
+ cyMember.on('mouseover', 'edge', function(evt) {
+   let edge = evt.target;
+   let renderedPosition = evt.renderedPosition || evt.cyRenderedPosition;
+   let tooltip = document.getElementById('edgeTooltip');
+   let source = edge.data('source');
+   let target = edge.data('target');
+   
+   tooltip.innerHTML = `
+     <div class="tooltip-row">
+       <span class="tooltip-label">Connection:</span>
+       <span class="tooltip-value">${source} → ${target}</span>
+     </div>
+     <div class="tooltip-row">
+       <span class="tooltip-label">Type:</span>
+       <span class="tooltip-value">Team Member</span>
+     </div>
+   `;
+   
+   tooltip.style.left = (renderedPosition.x + 15) + 'px';
+   tooltip.style.top = (renderedPosition.y + 15) + 'px';
+   tooltip.style.display = 'block';
+ });
+
+ cyMember.on('mouseout', 'edge', function(evt) {
+   hideEdgeTooltip();
+ });
+
+ cyMember.on('mousemove', 'edge', function(evt) {
+   let edge = evt.target;
+   let renderedPosition = evt.renderedPosition || evt.cyRenderedPosition;
+   let tooltip = document.getElementById('edgeTooltip');
+   tooltip.style.left = (renderedPosition.x + 15) + 'px';
+   tooltip.style.top = (renderedPosition.y + 15) + 'px';
+ });
+}
+
+function openMessageModal(memberName, teamName) {
+  document.getElementById('memberName').textContent = memberName;
+  document.getElementById('memberTeam').textContent = teamName + ' Team';
+  document.getElementById('memberAvatar').textContent = memberName.charAt(0).toUpperCase();
+  document.getElementById('messageText').value = '';
+  document.getElementById('messageStatus').style.display = 'none';
+  document.getElementById('messageModal').style.display = 'flex';
+}
+
+function closeMessageModal() {
+  document.getElementById('messageModal').style.display = 'none';
+}
+
+function sendMessage() {
+  let memberName = document.getElementById('memberName').textContent;
+  let message = document.getElementById('messageText').value.trim();
+  
+  if (!message) {
+    let status = document.getElementById('messageStatus');
+    status.textContent = 'Please enter a message';
+    status.style.display = 'block';
+    status.className = '';
+    status.style.background = 'rgba(239, 68, 68, 0.1)';
+    status.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+    status.style.color = '#f87171';
+    return;
+  }
+  
+  // Simulate sending message
+  let status = document.getElementById('messageStatus');
+  status.textContent = `Message sent to ${memberName} successfully! ✓`;
+  status.className = 'status-success';
+  status.style.display = 'block';
+  
+  setTimeout(() => {
+    closeMessageModal();
+  }, 2000);
+}
+
+// Event listeners for modal
+document.getElementById('closeModal').onclick = closeMessageModal;
+document.getElementById('cancelBtn').onclick = closeMessageModal;
+document.getElementById('sendBtn').onclick = sendMessage;
+
+// Close modal when clicking outside
+document.getElementById('messageModal').onclick = function(e) {
+  if (e.target === this) {
+    closeMessageModal();
+  }
+};
+
+// Allow Enter key to send (Shift+Enter for new line)
+document.getElementById('messageText').onkeydown = function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+};
+
+document.getElementById('backBtn').onclick=function(){
+ document.getElementById('mainGraph').style.display='block';
+ document.getElementById('memberGraph').style.display='none';
+ document.getElementById('backBtn').style.display='none';
+ document.getElementById('legend').style.display='block';
+ document.getElementById('stats').style.display='block';
+}
+
+</script>
+</body>
+</html>
